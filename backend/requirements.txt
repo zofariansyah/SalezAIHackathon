@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+google-cloud-aiplatform
+google-cloud-storage
+pgvector
+sqlalchemy
+asyncpg
+python-multipart
+python-dotenv
+requests
