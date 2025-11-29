@@ -1,0 +1,292 @@
+import React, { useState, useRef, useEffect } from 'react';
+import axios from 'axios';
+import { Send, Bot, User, Loader2, Sparkles, ChevronDown, ChevronUp, Search, SlidersHorizontal, MoreVertical, Phone, Video, Image as ImageIcon, X, Download } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+const ChatPage = () => {
+  const [messages, setMessages] = useState([
+    { role: 'model', content: 'Halo! Saya Salez AI. Ada yang bisa saya bantu terkait stok, harga, atau informasi produk?' }
+  ]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [generatedImage, setGeneratedImage] = useState(null);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const messagesEndRef = useRef(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(scrollToBottom, [messages]);
+
+  const sendMessage = async () => {
+    if (!input.trim()) return;
+
+    const userMsg = { role: 'user', content: input };
+    setMessages(prev => [...prev, userMsg]);
+    const currentInput = input;
+    setInput('');
+    setLoading(true);
+
+    // Check for image generation keywords
+    if (currentInput.toLowerCase().includes('generate image') || currentInput.toLowerCase().includes('buatkan gambar')) {
+      setIsGeneratingImage(true);
+      setGeneratedImage(null);
+
+      // Simulate image generation delay
+      setTimeout(() => {
+        setGeneratedImage("https://images.unsplash.com/photo-1620712943543-bcc4688e7485?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80"); // Mock AI Image
+        setIsGeneratingImage(false);
+      }, 3000);
+    }
+
+    try {
+      let data;
+      try {
+        const res = await axios.post('http://localhost:8080/chat', { message: currentInput });
+        data = res.data;
+      } catch (e) {
+        console.warn("Backend not reachable, using mock response");
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        data = {
+          response: "Maaf, saya tidak dapat terhubung ke server saat ini. Pastikan backend berjalan.",
+          trace: []
+        };
+      }
+
+      const modelMsg = {
+        role: 'model',
+        content: data.response,
+        trace: data.trace
+      };
+      setMessages(prev => [...prev, modelMsg]);
+    } catch (error) {
+      console.error("Error sending message:", error);
+      setMessages(prev => [...prev, { role: 'model', content: "Maaf, terjadi kesalahan." }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex h-screen bg-white overflow-hidden">
+      {/* Left Column: Chat (50%) */}
+      <div className="w-1/2 flex flex-col border-r border-gray-200">
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-white/80 backdrop-blur-md sticky top-0 z-10">
+          <div className="flex items-center gap-4">
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg shadow-blue-500/20">
+              S
+            </div>
+            <div>
+              <h1 className="font-bold text-gray-900 text-lg">Salez AI</h1>
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                <p className="text-xs text-gray-500 font-medium">Online • Enterprise Agent</p>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-gray-400">
+            <button className="p-2 hover:bg-gray-50 rounded-full transition-colors"><MoreVertical size={20} /></button>
+          </div>
+        </div>
+
+        {/* Messages Area */}
+        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 bg-gray-50/50">
+          <AnimatePresence>
+            {messages.map((msg, idx) => (
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={`flex gap-4 max-w-xl ${msg.role === 'user' ? 'ml-auto flex-row-reverse' : ''}`}
+              >
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-sm ${msg.role === 'user' ? 'bg-blue-600 text-white' : 'bg-white text-purple-600 border border-gray-100'}`}>
+                  {msg.role === 'user' ? <User size={14} /> : <Bot size={14} />}
+                </div>
+
+                <div className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'} max-w-[85%]`}>
+                  <div className={`flex items-center gap-2 mb-1 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                    <span className="text-xs font-bold text-gray-900">
+                      {msg.role === 'user' ? 'You' : 'Salez AI'}
+                    </span>
+                    <span className="text-[10px] text-gray-400">Just now</span>
+                  </div>
+
+                  <div className={`p-4 rounded-2xl text-sm leading-relaxed shadow-sm ${msg.role === 'user'
+                      ? 'bg-blue-600 text-white rounded-tr-none'
+                      : 'bg-white text-gray-800 border border-gray-100 rounded-tl-none'
+                    }`}>
+                    {msg.content}
+                  </div>
+
+                  {msg.trace && msg.trace.length > 0 && (
+                    <ReasoningTrace trace={msg.trace} />
+                  )}
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+
+          {loading && (
+            <div className="flex gap-4 max-w-xl">
+              <div className="w-8 h-8 rounded-full bg-white text-purple-600 border border-gray-100 flex items-center justify-center shrink-0 shadow-sm">
+                <Loader2 className="animate-spin" size={14} />
+              </div>
+              <div className="bg-white p-4 rounded-2xl rounded-tl-none border border-gray-100 shadow-sm">
+                <div className="flex gap-1">
+                  <span className="w-2 h-2 bg-gray-300 rounded-full animate-bounce"></span>
+                  <span className="w-2 h-2 bg-gray-300 rounded-full animate-bounce delay-75"></span>
+                  <span className="w-2 h-2 bg-gray-300 rounded-full animate-bounce delay-150"></span>
+                </div>
+              </div>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Input Area */}
+        <div className="p-4 bg-white border-t border-gray-100">
+          <div className="max-w-3xl mx-auto">
+            <div className="bg-gray-50 border border-gray-200 rounded-2xl p-2 shadow-sm focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all flex items-end gap-2">
+              <button className="p-3 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors">
+                <Sparkles size={20} />
+              </button>
+
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                  }
+                }}
+                placeholder="Type 'generate image' to create art..."
+                className="flex-1 bg-transparent border-none outline-none text-sm py-3 resize-none max-h-32 placeholder-gray-400"
+                rows={1}
+                style={{ minHeight: '44px' }}
+              />
+
+              <button
+                onClick={sendMessage}
+                disabled={loading || !input.trim()}
+                className="p-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-blue-600/20 hover:shadow-blue-600/30 active:scale-95"
+              >
+                <Send size={20} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Column: Media (50%) */}
+      <div className="w-1/2 bg-gray-900 flex flex-col items-center justify-center relative overflow-hidden">
+        {/* Background Pattern */}
+        <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
+
+        <AnimatePresence mode="wait">
+          {isGeneratingImage ? (
+            <motion.div
+              key="generating"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="flex flex-col items-center gap-4 z-10"
+            >
+              <div className="relative">
+                <div className="w-20 h-20 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin"></div>
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <Sparkles className="text-blue-400 animate-pulse" size={24} />
+                </div>
+              </div>
+              <p className="text-blue-200 font-medium animate-pulse">Generating masterpiece...</p>
+            </motion.div>
+          ) : generatedImage ? (
+            <motion.div
+              key="image"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="relative w-full h-full p-8 flex items-center justify-center"
+            >
+              <div className="relative group max-w-full max-h-full shadow-2xl shadow-black/50 rounded-2xl overflow-hidden border border-white/10">
+                <img
+                  src={generatedImage}
+                  alt="Generated Art"
+                  className="max-w-full max-h-[80vh] object-contain"
+                />
+                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4 backdrop-blur-sm">
+                  <button className="p-3 bg-white/10 hover:bg-white/20 text-white rounded-full backdrop-blur-md transition-all transform hover:scale-110">
+                    <Download size={24} />
+                  </button>
+                  <button
+                    onClick={() => setGeneratedImage(null)}
+                    className="p-3 bg-red-500/80 hover:bg-red-600 text-white rounded-full backdrop-blur-md transition-all transform hover:scale-110"
+                  >
+                    <X size={24} />
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="standby"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="flex flex-col items-center gap-6 text-gray-500 z-10"
+            >
+              <div className="w-24 h-24 rounded-3xl bg-gray-800/50 flex items-center justify-center border border-gray-700/50 shadow-xl rotate-3 transition-transform hover:rotate-0 duration-500">
+                <ImageIcon size={40} className="text-gray-600" />
+              </div>
+              <div className="text-center space-y-2">
+                <h3 className="text-xl font-semibold text-gray-300">Media Standby</h3>
+                <p className="text-sm text-gray-500 max-w-xs">
+                  Ask Salez AI to "generate image" to see magic happen here.
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+};
+
+const ReasoningTrace = ({ trace }) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="mt-2 w-full">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center gap-1 text-[10px] text-blue-500 hover:text-blue-600 transition-colors font-medium bg-blue-50 px-2 py-1 rounded-full w-fit"
+      >
+        <Sparkles size={10} />
+        {isOpen ? 'Hide Reasoning' : 'Show Reasoning'}
+        {isOpen ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
+      </button>
+
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-2 space-y-1.5 text-[10px] text-gray-500 bg-gray-50 p-3 rounded-xl border border-gray-100 font-mono">
+              {trace.map((step, idx) => (
+                <div key={idx} className="flex gap-2">
+                  <span className="text-blue-500 shrink-0 font-bold">[{step.step}]</span>
+                  <span>{step.details}</span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+export default ChatPage;
