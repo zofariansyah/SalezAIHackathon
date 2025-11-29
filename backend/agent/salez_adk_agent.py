@@ -3,7 +3,9 @@ Salez Agent using Google ADK (Agent Development Kit)
 This implementation integrates with existing RAG and database.
 """
 from google.adk.agents import Agent
+from google.adk.models import Gemini
 from typing import Dict, Any
+import os
 
 def get_product(name: str) -> dict:
     """Retrieves product details by name."""
@@ -59,10 +61,16 @@ def search_knowledge(query: str) -> dict:
     except Exception as e:
         return {"status": "error", "error_message": f"RAG search failed: {str(e)}"}
 
+# Ensure environment variables are set for Vertex AI
+if not os.getenv("GOOGLE_CLOUD_PROJECT"):
+    raise ValueError("GOOGLE_CLOUD_PROJECT environment variable is required")
+if not os.getenv("GOOGLE_CLOUD_LOCATION"):
+    raise ValueError("GOOGLE_CLOUD_LOCATION environment variable is required")
+
 # Create ADK Agent with RAG integration
 salez_adk_agent = Agent(
     name="salez_assistant",
-    model="gemini-2.0-flash-exp",
+    model=Gemini(model="gemini-2.5-flash"),
     description="AI Sales Assistant untuk retail yang bisa mengecek stok, harga, promo, dan menjawab pertanyaan tentang kebijakan perusahaan.",
     instruction="""You are Salez AI, a helpful sales assistant for a retail company in Indonesia.
     
