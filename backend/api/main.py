@@ -15,9 +15,6 @@ app.add_middleware(
 def health_check():
     return {"status": "ok", "service": "Salez AI Backend"}
 
-# Placeholder for other routers
-from agent.salez_agent import get_agent_response
-from agent.rag import upload_knowledge
 from pydantic import BaseModel
 from fastapi import UploadFile, File
 
@@ -26,16 +23,20 @@ class ChatRequest(BaseModel):
 
 @app.post("/chat")
 async def chat_endpoint(request: ChatRequest):
+    # Lazy import to avoid blocking at startup
+    from agent.salez_agent import get_agent_response
     result = await get_agent_response(request.message)
     return result
 
 @app.post("/knowledge/upload")
 async def upload_knowledge_endpoint(file: UploadFile = File(...)):
+    # Lazy import to avoid blocking at startup
+    from agent.rag import upload_knowledge
     content = await file.read()
     result = await upload_knowledge(content, file.filename)
     return result
 
 @app.get("/health")
-def health_check():
+def health_check_alt():
     return {"status": "ok", "service": "Salez AI Backend"}
 

@@ -13,13 +13,19 @@ load_dotenv()
 PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT")
 LOCATION = "asia-southeast1"
 
-if PROJECT_ID:
-    vertexai.init(project=PROJECT_ID, location=LOCATION)
-
 class SalezAgent:
     def __init__(self):
         if not PROJECT_ID:
              print("WARNING: GOOGLE_CLOUD_PROJECT not set. Agent will fail.")
+             return
+        
+        # Initialize Vertex AI here (not at module level)
+        try:
+            vertexai.init(project=PROJECT_ID, location=LOCATION)
+        except Exception as e:
+            print(f"WARNING: Failed to initialize Vertex AI: {e}")
+            return
+
         
         # 1. Define Function Tools (Structured Data)
         self.function_tools = Tool.from_function_declarations([
@@ -31,21 +37,24 @@ class SalezAgent:
         
         # 2. Define RAG Tool (Unstructured Data)
         # We try to get the existing corpus. If not found, RAG won't work until upload.
-        rag_corpus_name = get_rag_corpus_resource()
         self.rag_tool = None
-        if rag_corpus_name:
-            print(f"Binding RAG Corpus: {rag_corpus_name}")
-            self.rag_tool = Tool.from_retrieval(
-                retrieval=rag.Retrieval(
-                    source=rag.VertexRagStore(
-                        rag_resources=[rag.RagResource(rag_corpus=rag_corpus_name)],
-                        similarity_top_k=3,
-                        vector_distance_threshold=0.5,
-                    ),
+        try:
+            rag_corpus_name = get_rag_corpus_resource()
+            if rag_corpus_name:
+                print(f"Binding RAG Corpus: {rag_corpus_name}")
+                self.rag_tool = Tool.from_retrieval(
+                    retrieval=rag.Retrieval(
+                        source=rag.VertexRagStore(
+                            rag_resources=[rag.RagResource(rag_corpus=rag_corpus_name)],
+                            similarity_top_k=3,
+                            vector_distance_threshold=0.5,
+                        ),
+                    )
                 )
-            )
-        else:
-            print("WARNING: No RAG Corpus found. RAG features disabled until a file is uploaded.")
+            else:
+                print("WARNING: No RAG Corpus found. RAG features disabled until a file is uploaded.")
+        except Exception as e:
+            print(f"WARNING: Failed to initialize RAG tool: {e}")
 
         tools_list = [self.function_tools]
         if self.rag_tool:
@@ -133,15 +142,25 @@ class SalezAgent:
         # search_knowledge is no longer a manual tool, it's handled by RAG tool implicitly
         return "Error: Tool not found"
 
-agent_instance = SalezAgent()
+agent_instance = None
 
 async def get_agent_response(message: str):
+    global agent_instance
+    if agent_instance is None:
+        try:
+            agent_instance = SalezAgent()
+        except Exception as e:
+            return {"response": f"System Error: Failed to initialize agent. {e}", "trace": []}
+
     # Re-initialize agent if corpus was just created (simple reload logic)
     if not agent_instance.rag_tool:
          # Check if corpus exists now
-         if get_rag_corpus_resource():
-             print("Reloading agent to pick up new RAG corpus...")
-             global agent_instance
-             agent_instance = SalezAgent()
+         try:
+             if get_rag_corpus_resource():
+                 print("Reloading agent to pick up new RAG corpus...")
+                 agent_instance = SalezAgent()
+         except:
+             pass
              
     return await agent_instance.run(message)
+
