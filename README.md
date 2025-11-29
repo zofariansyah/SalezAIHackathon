@@ -32,6 +32,20 @@ Salez AI is an AI Sales Assistant powered by Google Vertex AI, Cloud Run, and Cl
    uvicorn api.main:app --reload --port 8080
    ```
 
+4. **(Optional) Connect to Cloud SQL:**
+   If using real Cloud SQL, run the Auth Proxy:
+   ```bash
+   ./cloud-sql-proxy --address 0.0.0.0 --port 5432 testgcpai:asia-southeast1:salez-db-instance
+   ```
+
+   If using local Cloud SQL, run the Auth Proxy:
+   ```bash
+   ./cloud-sql-proxy --address 0.0.0.0 --port 5432 testgcpai:asia-southeast1:salez-db-instance
+   ```   
+   ```bash
+   .\cloud-sql-proxy.exe testgcpai:asia-southeast1:salez-db-instance
+   ```
+
 ### Frontend
 
 1. Navigate to `frontend`:

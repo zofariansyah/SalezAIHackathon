@@ -49,3 +49,5 @@ Thumbs.db
 
 # Project specific
 backend/.env
+
+cloud-sql-proxy.x64.exe
