@@ -1,122 +1,80 @@
 import os
 import vertexai
-from vertexai.language_models import TextEmbeddingModel
+from vertexai.preview import rag
 from google.cloud import storage
-import asyncpg
-from pgvector.asyncpg import register_vector
-from typing import List, Dict
+from typing import List, Dict, Any
 
 # Initialize Vertex AI
 PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT")
-LOCATION = "asia-southeast1"
+LOCATION = "asia-southeast1" # RAG Engine availability might vary, check region
+# Note: As of late 2024, RAG API might be in specific regions like us-central1 or asia-southeast1.
+# We will use the configured location.
+
 if PROJECT_ID:
     vertexai.init(project=PROJECT_ID, location=LOCATION)
 
-async def get_db_connection():
-    conn = await asyncpg.connect(
-        user=os.getenv("DB_USER", "postgres"),
-        password=os.getenv("DB_PASSWORD", "password"),
-        database=os.getenv("DB_NAME", "salez_db"),
-        host=os.getenv("DB_HOST", "127.0.0.1"),
-        port=os.getenv("DB_PORT", 5432),
-    )
-    await register_vector(conn)
-    return conn
-
-async def get_embedding(text: str) -> List[float]:
-    model = TextEmbeddingModel.from_pretrained("text-embedding-004")
-    embeddings = model.get_embeddings([text])
-    return embeddings[0].values
-
-async def retrieve_documents(query: str) -> List[Dict[str, str]]:
+async def get_or_create_corpus(display_name: str = "salez-knowledge-base"):
     """
-    Retrieves relevant documents based on the query using pgvector.
+    Gets an existing RAG corpus or creates a new one.
     """
-    print(f"Searching knowledge base for: {query}")
-    try:
-        query_embedding = await get_embedding(query)
-        
-        conn = await get_db_connection()
-        try:
-            # Assumes table 'documents' and 'vectors' exist as per architecture
-            # Simplified query for demonstration
-            rows = await conn.fetch(
-                """
-                SELECT d.content, d.source, 1 - (v.embedding <=> $1) as similarity
-                FROM vectors v
-                JOIN documents d ON v.doc_id = d.id
-                ORDER BY v.embedding <=> $1
-                LIMIT 3
-                """,
-                query_embedding
-            )
-            return [{"content": row["content"], "source": row["source"]} for row in rows]
-        finally:
-            await conn.close()
-    except Exception as e:
-        print(f"Error in retrieve_documents: {e}")
-        return []
+    corpora = rag.list_corpora()
+    for corpus in corpora:
+        if corpus.display_name == display_name:
+            print(f"Found existing corpus: {corpus.name}")
+            return corpus.name
+            
+    print(f"Creating new corpus: {display_name}")
+    corpus = rag.create_corpus(display_name=display_name)
+    return corpus.name
 
 async def upload_knowledge(file_content: bytes, filename: str):
     """
-    Uploads a file to Cloud Storage and processes it for RAG.
+    Uploads a file to Cloud Storage and imports it into the Vertex AI RAG Corpus.
     """
     print(f"Uploading and processing {filename}...")
     bucket_name = os.getenv("GCS_BUCKET_NAME")
     
-    # 1. Upload to GCS
-    if bucket_name:
-        try:
-            storage_client = storage.Client()
-            bucket = storage_client.bucket(bucket_name)
-            blob = bucket.blob(filename)
-            blob.upload_from_string(file_content)
-            print(f"Uploaded {filename} to GCS.")
-        except Exception as e:
-            print(f"Error uploading to GCS: {e}")
-    
-    # 2. Extract text (Simplified: assuming text file or simple PDF extraction)
-    # For real PDF, use pypdf or Document AI
-    text_content = ""
-    try:
-        # Simple fallback for text files
-        text_content = file_content.decode("utf-8")
-    except:
-        text_content = f"Content of {filename} (extraction failed or binary)"
+    if not bucket_name:
+        return {"status": "error", "message": "GCS_BUCKET_NAME not set in .env"}
 
-    # 3. Generate embeddings
+    # 1. Upload to GCS
     try:
-        embedding = await get_embedding(text_content[:2000]) # Limit context for demo
-        
-        # 4. Store in Cloud SQL
-        conn = await get_db_connection()
-        try:
-            # Create tables if not exist (for demo convenience)
-            await conn.execute("""
-                CREATE TABLE IF NOT EXISTS documents (
-                    id SERIAL PRIMARY KEY,
-                    content TEXT,
-                    source TEXT
-                );
-                CREATE TABLE IF NOT EXISTS vectors (
-                    id SERIAL PRIMARY KEY,
-                    doc_id INT REFERENCES documents(id),
-                    embedding VECTOR(768)
-                );
-            """)
-            
-            doc_id = await conn.fetchval(
-                "INSERT INTO documents (content, source) VALUES ($1, $2) RETURNING id",
-                text_content, filename
-            )
-            
-            await conn.execute(
-                "INSERT INTO vectors (doc_id, embedding) VALUES ($1, $2)",
-                doc_id, embedding
-            )
-            return {"status": "success", "message": f"File {filename} processed and indexed."}
-        finally:
-            await conn.close()
+        storage_client = storage.Client()
+        bucket = storage_client.bucket(bucket_name)
+        blob = bucket.blob(filename)
+        blob.upload_from_string(file_content)
+        gcs_uri = f"gs://{bucket_name}/{filename}"
+        print(f"Uploaded {filename} to {gcs_uri}")
     except Exception as e:
-        print(f"Error processing RAG: {e}")
-        return {"status": "error", "message": str(e)}
+        print(f"Error uploading to GCS: {e}")
+        return {"status": "error", "message": f"GCS Upload failed: {str(e)}"}
+
+    # 2. Import to Vertex AI RAG Corpus
+    try:
+        corpus_name = await get_or_create_corpus()
+        
+        # Import file from GCS
+        rag.import_files(
+            corpus_name=corpus_name,
+            paths=[gcs_uri],
+            chunk_size=512,  # Optional
+            chunk_overlap=100 # Optional
+        )
+        
+        return {"status": "success", "message": f"File {filename} imported to RAG Corpus {corpus_name}."}
+    except Exception as e:
+        print(f"Error importing to RAG Corpus: {e}")
+        return {"status": "error", "message": f"RAG Import failed: {str(e)}"}
+
+def get_rag_corpus_resource():
+    """
+    Helper to get the corpus resource name for the agent.
+    This is synchronous because it might be called during agent init.
+    """
+    # In a real app, you might cache this ID
+    corpora = rag.list_corpora()
+    for corpus in corpora:
+        if corpus.display_name == "salez-knowledge-base":
+            return corpus.name
+    return None
+

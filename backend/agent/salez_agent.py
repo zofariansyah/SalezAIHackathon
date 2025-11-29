@@ -1,10 +1,12 @@
 import os
 import vertexai
 from vertexai.generative_models import GenerativeModel, Tool, Part, Content
+from vertexai.preview import rag
 from typing import List, Dict, Any
 from dotenv import load_dotenv
 
-from .tools import get_product, get_stock, get_price, lookup_promo, search_knowledge
+from .tools import get_product, get_stock, get_price, lookup_promo
+from .rag import get_rag_corpus_resource
 
 load_dotenv()
 
@@ -19,26 +21,47 @@ class SalezAgent:
         if not PROJECT_ID:
              print("WARNING: GOOGLE_CLOUD_PROJECT not set. Agent will fail.")
         
-        # Define tools
-        self.tools = Tool.from_function_declarations([
+        # 1. Define Function Tools (Structured Data)
+        self.function_tools = Tool.from_function_declarations([
             get_product, 
             get_stock, 
             get_price, 
-            lookup_promo, 
-            search_knowledge
+            lookup_promo
         ])
         
+        # 2. Define RAG Tool (Unstructured Data)
+        # We try to get the existing corpus. If not found, RAG won't work until upload.
+        rag_corpus_name = get_rag_corpus_resource()
+        self.rag_tool = None
+        if rag_corpus_name:
+            print(f"Binding RAG Corpus: {rag_corpus_name}")
+            self.rag_tool = Tool.from_retrieval(
+                retrieval=rag.Retrieval(
+                    source=rag.VertexRagStore(
+                        rag_resources=[rag.RagResource(rag_corpus=rag_corpus_name)],
+                        similarity_top_k=3,
+                        vector_distance_threshold=0.5,
+                    ),
+                )
+            )
+        else:
+            print("WARNING: No RAG Corpus found. RAG features disabled until a file is uploaded.")
+
+        tools_list = [self.function_tools]
+        if self.rag_tool:
+            tools_list.append(self.rag_tool)
+
         self.model = GenerativeModel(
             "gemini-1.5-pro-001",
-            tools=[self.tools],
+            tools=tools_list,
             system_instruction="""You are Salez AI, a helpful sales assistant for a retail company. 
             You have access to tools to check product details, stock, prices, and promotions.
-            You can also search the company's knowledge base (SOPs, policies) using search_knowledge.
+            You also have access to the company's knowledge base (SOPs, policies) via the Retrieval tool.
             
             Always answer in Bahasa Indonesia.
             If a user asks about a product, check its details first.
             If a user asks about stock or price, use the respective tools.
-            If a user asks about policies (returns, warranty, etc), use search_knowledge.
+            If a user asks about policies (returns, warranty, etc), use the Retrieval tool (it happens automatically).
             """
         )
         self.chat = self.model.start_chat()
@@ -50,10 +73,17 @@ class SalezAgent:
         trace = [{"step": "Input", "details": user_input}]
         
         # Send initial message
-        response = await self.chat.send_message_async(user_input)
+        try:
+            response = await self.chat.send_message_async(user_input)
+        except Exception as e:
+            return {"response": f"Error communicating with Gemini: {e}", "trace": trace}
         
         # Handle function calls loop
         while True:
+            # Gemini might return text directly OR a function call
+            if not response.candidates:
+                 return {"response": "No response from model.", "trace": trace}
+
             part = response.candidates[0].content.parts[0]
             
             # Check if it's a function call
@@ -100,11 +130,18 @@ class SalezAgent:
             return get_price(**args)
         elif name == "lookup_promo":
             return lookup_promo(**args)
-        elif name == "search_knowledge":
-            return await search_knowledge(**args)
+        # search_knowledge is no longer a manual tool, it's handled by RAG tool implicitly
         return "Error: Tool not found"
 
 agent_instance = SalezAgent()
 
 async def get_agent_response(message: str):
+    # Re-initialize agent if corpus was just created (simple reload logic)
+    if not agent_instance.rag_tool:
+         # Check if corpus exists now
+         if get_rag_corpus_resource():
+             print("Reloading agent to pick up new RAG corpus...")
+             global agent_instance
+             agent_instance = SalezAgent()
+             
     return await agent_instance.run(message)

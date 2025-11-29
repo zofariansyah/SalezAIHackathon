@@ -37,11 +37,5 @@ def lookup_promo(category: str) -> str:
     """Looks up active promotions for a category."""
     return PROMOS.get(category.lower(), "Tidak ada promo saat ini.")
 
-async def search_knowledge(query: str) -> str:
-    """Searches the knowledge base using RAG."""
-    # This will be connected to the RAG module
-    from .rag import retrieve_documents
-    results = await retrieve_documents(query)
-    if not results:
-        return "Tidak ada informasi relevan ditemukan di knowledge base."
-    return "\n\n".join([doc['content'] for doc in results])
+# search_knowledge is now handled by Vertex AI RAG Retrieval Tool directly in salez_agent.py
+
