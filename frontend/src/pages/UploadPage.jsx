@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { Upload as UploadIcon, FileText, CheckCircle, AlertCircle } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import Card from '../components/Card';
 import Button from '../components/Button';
 
@@ -33,7 +33,7 @@ const UploadPage = () => {
         });
         setStatus('success');
         setMessage(`Berhasil mengupload ${file.name} ke Knowledge Base.`);
-      } catch (e) {
+      } catch {
         console.warn("Backend unreachable, mocking upload success");
         await new Promise(resolve => setTimeout(resolve, 1000));
         setStatus('success');
@@ -78,7 +78,7 @@ const UploadPage = () => {
       </div>
 
       {file && (
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           className="mt-6"
@@ -91,21 +91,21 @@ const UploadPage = () => {
           >
             {status === 'uploading' ? 'Uploading...' : 'Process Document'}
           </Button>
-        </motion.div>
+        </Motion.div>
       )}
 
       {status === 'success' && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-6 p-4 bg-green-500/10 border border-green-500/20 text-green-400 rounded-lg flex items-start gap-3 text-sm">
+        <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-6 p-4 bg-green-500/10 border border-green-500/20 text-green-400 rounded-lg flex items-start gap-3 text-sm">
           <CheckCircle size={18} className="mt-0.5 shrink-0" />
           <span>{message}</span>
-        </motion.div>
+        </Motion.div>
       )}
 
       {status === 'error' && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-6 p-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-lg flex items-start gap-3 text-sm">
+        <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-6 p-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-lg flex items-start gap-3 text-sm">
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
           <span>{message}</span>
-        </motion.div>
+        </Motion.div>
       )}
     </Card>
   );
