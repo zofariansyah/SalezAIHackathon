@@ -4,8 +4,8 @@ import { NavLink } from 'react-router-dom';
 
 const Sidebar = () => {
     const menuItems = [
-        { id: 'chat', icon: LayoutGrid, label: 'Meetings', path: '/chat' },
-        { id: 'upload', icon: Database, label: 'Knowledge Base', path: '/upload' },
+        { id: 'chat', icon: LayoutGrid, label: 'Chat Agent', path: '/' },
+        { id: 'admin', icon: Settings, label: 'Admin Dashboard', path: '/admin' },
         { id: 'deals', icon: Briefcase, label: 'Deals', path: '/deals' },
         { id: 'insights', icon: BarChart2, label: 'Insights', path: '/insights' },
         { id: 'stories', icon: Users, label: 'Stories', path: '/stories' },

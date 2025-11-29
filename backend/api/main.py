@@ -11,6 +11,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Include Admin Router
+from api.admin import router as admin_router
+app.include_router(admin_router)
+
 @app.get("/")
 def health_check():
     return {"status": "ok", "service": "Salez AI Backend"}

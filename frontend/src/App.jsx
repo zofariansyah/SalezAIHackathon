@@ -1,13 +1,15 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
-import Layout from './components/Layout';
+import Sidebar from './components/Sidebar';
 
 function App() {
-    return (
-        <Layout>
-            <Outlet />
-        </Layout>
-    );
+  return (
+    <div className="flex h-screen bg-gray-100">
+      <Sidebar />
+      <div className="flex-1 overflow-hidden">
+        <Outlet />
+      </div>
+    </div>
+  );
 }
-
 export default App;

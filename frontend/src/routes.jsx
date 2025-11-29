@@ -3,6 +3,7 @@ import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
 import App from './App';
 import ChatPage from './pages/ChatPage';
 import UploadPage from './pages/UploadPage';
+import AdminPage from './pages/AdminPage';
 
 const router = createBrowserRouter([
     {
@@ -11,22 +12,25 @@ const router = createBrowserRouter([
         children: [
             {
                 index: true,
-                element: <Navigate to="/chat" replace />,
+                element: <ChatPage />,
+            },
+            {
+                path: 'admin',
+                element: <AdminPage />,
             },
             {
                 path: 'upload',
                 element: <UploadPage />,
             },
-            // Add other routes here as needed (e.g., deals, insights)
+            {
+                path: 'chat',
+                element: <Navigate to="/" replace />,
+            }
         ],
     },
     {
-        path: '/chat',
-        element: <ChatPage />,
-    },
-    {
         path: '*',
-        element: <Navigate to="/chat" replace />,
+        element: <Navigate to="/" replace />,
     }
 ]);
 
