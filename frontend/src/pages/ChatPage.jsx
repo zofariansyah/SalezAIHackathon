@@ -28,7 +28,8 @@ const ChatPage = () => {
     
     const connectWebSocket = () => {
       try {
-        websocket = new WebSocket('ws://localhost:8080/ws/chat');
+        const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8080/ws/chat';
+        websocket = new WebSocket(wsUrl);
         
         websocket.onopen = () => {
           console.log('✅ WebSocket connected');

@@ -21,15 +21,17 @@ const AdminPage = () => {
     fetchData();
   }, [activeTab]);
 
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+
   const fetchData = async () => {
     setLoading(true);
     setError(null);
     try {
       if (activeTab === 'products') {
-        const res = await axios.get('http://localhost:8080/admin/products');
+        const res = await axios.get(`${API_URL}/admin/products`);
         setProducts(res.data);
       } else if (activeTab === 'promotions') {
-        const res = await axios.get('http://localhost:8080/admin/promotions');
+        const res = await axios.get(`${API_URL}/admin/promotions`);
         setPromotions(res.data);
       }
     } catch (err) {
@@ -45,9 +47,9 @@ const AdminPage = () => {
     e.preventDefault();
     try {
       if (isEditing) {
-        await axios.put(`http://localhost:8080/admin/products/${currentProduct.id}`, currentProduct);
+        await axios.put(`${API_URL}/admin/products/${currentProduct.id}`, currentProduct);
       } else {
-        await axios.post('http://localhost:8080/admin/products', currentProduct);
+        await axios.post(`${API_URL}/admin/products`, currentProduct);
       }
       fetchData();
       setCurrentProduct({ id: '', name: '', price: 0, stock: 0, category: '' });
@@ -60,7 +62,7 @@ const AdminPage = () => {
   const handleDeleteProduct = async (id) => {
     if (!window.confirm('Are you sure?')) return;
     try {
-      await axios.delete(`http://localhost:8080/admin/products/${id}`);
+      await axios.delete(`${API_URL}/admin/products/${id}`);
       fetchData();
     } catch (err) {
       alert('Error deleting product');
@@ -72,9 +74,9 @@ const AdminPage = () => {
     e.preventDefault();
     try {
       if (isEditing) {
-        await axios.put(`http://localhost:8080/admin/promotions/${currentPromo.id}`, currentPromo);
+        await axios.put(`${API_URL}/admin/promotions/${currentPromo.id}`, currentPromo);
       } else {
-        await axios.post('http://localhost:8080/admin/promotions', currentPromo);
+        await axios.post(`${API_URL}/admin/promotions`, currentPromo);
       }
       fetchData();
       setCurrentPromo({ category: '', promo_text: '', active: true });
@@ -87,7 +89,7 @@ const AdminPage = () => {
   const handleDeletePromo = async (id) => {
     if (!window.confirm('Are you sure?')) return;
     try {
-      await axios.delete(`http://localhost:8080/admin/promotions/${id}`);
+      await axios.delete(`${API_URL}/admin/promotions/${id}`);
       fetchData();
     } catch (err) {
       alert('Error deleting promotion');
@@ -104,7 +106,7 @@ const AdminPage = () => {
 
     setUploadStatus('Uploading...');
     try {
-      const res = await axios.post('http://localhost:8080/knowledge/upload', formData, {
+      const res = await axios.post(`${API_URL}/knowledge/upload`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       setUploadStatus('Success: ' + res.data.message);
