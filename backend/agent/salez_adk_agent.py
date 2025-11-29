@@ -96,19 +96,60 @@ salez_adk_agent = Agent(
 
 async def get_adk_agent_response(message: str) -> Dict[str, Any]:
     """
-    Get response from ADK agent.
+    Get response from ADK agent using Runner.
     """
     try:
-        response = await salez_adk_agent.send_message_async(message)
+        from google.adk.runners import Runner
+        from google.adk.sessions import InMemorySessionService
+        from google import genai
+        
+        # Create session service and runner
+        session_service = InMemorySessionService()
+        runner = Runner(
+            agent=salez_adk_agent,
+            session_service=session_service
+        )
+        
+        # Create user message
+        user_message = genai.types.Content(
+            role='user',
+            parts=[genai.types.Part(text=message)]
+        )
+        
+        # Run agent and collect response
+        final_response = ""
+        trace_steps = []
+        
+        async for event in runner.run_async(
+            app_name="salez_assistant",
+            session_id="default_session",
+            new_content=user_message
+        ):
+            # Collect final response from agent output
+            if hasattr(event, 'agent_output') and event.agent_output:
+                if hasattr(event.agent_output, 'parts'):
+                    for part in event.agent_output.parts:
+                        if hasattr(part, 'text'):
+                            final_response += part.text
+            
+            # Collect trace information
+            if hasattr(event, 'event_type'):
+                trace_steps.append({
+                    "step": str(event.event_type),
+                    "details": str(event)[:100]  # Truncate for brevity
+                })
+        
         return {
-            "response": response.text,
-            "trace": [
+            "response": final_response if final_response else "Maaf, tidak ada respons dari agent.",
+            "trace": trace_steps if trace_steps else [
                 {"step": "ADK Agent", "details": "Using Google ADK Agent with RAG"}
             ]
         }
     except Exception as e:
+        import traceback
+        error_trace = traceback.format_exc()
+        print(f"Error in get_adk_agent_response: {error_trace}")
         return {
             "response": f"Error: {str(e)}",
             "trace": [{"step": "Error", "details": str(e)}]
         }
-

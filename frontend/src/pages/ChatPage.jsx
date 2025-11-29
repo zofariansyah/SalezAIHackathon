@@ -11,6 +11,8 @@ const ChatPage = () => {
   const [loading, setLoading] = useState(false);
   const [generatedImage, setGeneratedImage] = useState(null);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [ws, setWs] = useState(null);
+  const [isConnected, setIsConnected] = useState(false);
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -19,8 +21,98 @@ const ChatPage = () => {
 
   useEffect(scrollToBottom, [messages]);
 
+  // WebSocket connection
+  useEffect(() => {
+    let websocket = null;
+    let reconnectTimeout = null;
+    
+    const connectWebSocket = () => {
+      try {
+        websocket = new WebSocket('ws://localhost:8080/ws/chat');
+        
+        websocket.onopen = () => {
+          console.log('✅ WebSocket connected');
+          setIsConnected(true);
+          setWs(websocket);
+        };
+        
+        websocket.onclose = () => {
+          console.log('❌ WebSocket disconnected');
+          setIsConnected(false);
+          setWs(null);
+          // Reconnect after 3 seconds
+          reconnectTimeout = setTimeout(connectWebSocket, 3000);
+        };
+        
+        websocket.onerror = (error) => {
+          console.error('⚠️ WebSocket error:', error);
+          setIsConnected(false);
+        };
+        
+        websocket.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+          console.log('📨 Received:', data);
+          
+          if (data.type === 'chunk') {
+            // Update the last message with streaming content
+            setMessages(prev => {
+              const newMessages = [...prev];
+              const lastMsg = newMessages[newMessages.length - 1];
+              
+              if (lastMsg && lastMsg.role === 'model' && lastMsg.streaming) {
+                lastMsg.content = data.full_content;
+              } else {
+                newMessages.push({
+                  role: 'model',
+                  content: data.content,
+                  streaming: true
+                });
+              }
+              
+              return newMessages;
+            });
+          } else if (data.type === 'complete') {
+            // Mark message as complete
+            setMessages(prev => {
+              const newMessages = [...prev];
+              const lastMsg = newMessages[newMessages.length - 1];
+              if (lastMsg && lastMsg.streaming) {
+                delete lastMsg.streaming;
+              }
+              return newMessages;
+            });
+            setLoading(false);
+          } else if (data.type === 'error') {
+            setMessages(prev => [...prev, {
+              role: 'model',
+              content: `Error: ${data.error}`
+            }]);
+            setLoading(false);
+          } else if (data.type === 'status') {
+            // Agent is processing
+            console.log('🤖 Agent status:', data.status);
+          }
+        };
+      } catch (error) {
+        console.error('Failed to create WebSocket:', error);
+        reconnectTimeout = setTimeout(connectWebSocket, 3000);
+      }
+    };
+    
+    connectWebSocket();
+    
+    return () => {
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+      }
+      if (websocket) {
+        websocket.close();
+      }
+    };
+  }, []);
+
   const sendMessage = async () => {
-    if (!input.trim()) return;
+    if (!input.trim() || !ws || !isConnected) return;
 
     const userMsg = { role: 'user', content: input };
     setMessages(prev => [...prev, userMsg]);
@@ -41,32 +133,17 @@ const ChatPage = () => {
     }
 
     try {
-      let data;
-      try {
-        const res = await axios.post('http://localhost:8080/chat', { message: currentInput });
-        data = res.data;
-      } catch {
-        console.warn("Backend not reachable, using mock response");
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        data = {
-          response: "Maaf, saya tidak dapat terhubung ke server saat ini. Pastikan backend berjalan.",
-          trace: []
-        };
-      }
-
-      const modelMsg = {
-        role: 'model',
-        content: data.response,
-        trace: data.trace
-      };
-      setMessages(prev => [...prev, modelMsg]);
+      // Send message via WebSocket
+      ws.send(JSON.stringify({
+        message: currentInput
+      }));
     } catch (error) {
       console.error("Error sending message:", error);
       setMessages(prev => [...prev, { role: 'model', content: "Maaf, terjadi kesalahan." }]);
-    } finally {
       setLoading(false);
     }
   };
+
 
   return (
     <div className="flex-1 flex flex-col md:flex-row p-4 gap-4">

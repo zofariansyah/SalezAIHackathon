@@ -47,3 +47,12 @@ async def upload_knowledge_endpoint(file: UploadFile = File(...)):
 def health_check_alt():
     return {"status": "ok", "service": "Salez AI Backend"}
 
+# WebSocket endpoint
+from fastapi import WebSocket
+from api.websocket import websocket_chat_endpoint
+
+@app.websocket("/ws/chat")
+async def websocket_chat(websocket: WebSocket):
+    await websocket_chat_endpoint(websocket)
+
+
