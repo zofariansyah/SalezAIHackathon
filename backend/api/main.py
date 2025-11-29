@@ -28,6 +28,13 @@ async def chat_endpoint(request: ChatRequest):
     result = await get_agent_response(request.message)
     return result
 
+@app.post("/chat/adk")
+async def chat_adk_endpoint(request: ChatRequest):
+    """Chat endpoint using Google ADK Agent"""
+    from agent.salez_adk_agent import get_adk_agent_response
+    result = await get_adk_agent_response(request.message)
+    return result
+
 @app.post("/knowledge/upload")
 async def upload_knowledge_endpoint(file: UploadFile = File(...)):
     # Lazy import to avoid blocking at startup
