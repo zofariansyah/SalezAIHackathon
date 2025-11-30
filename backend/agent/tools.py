@@ -13,13 +13,26 @@ async def get_db_connection():
     )
     return conn
 
+def run_async_safely(coro):
+    """Run async coroutine safely, handling existing event loops."""
+    import asyncio
+    import concurrent.futures
+    
+    try:
+        # Try to get running loop
+        loop = asyncio.get_running_loop()
+        # We're in an async context, run in thread pool
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future = executor.submit(asyncio.run, coro)
+            return future.result(timeout=10)
+    except RuntimeError:
+        # No running loop, safe to use asyncio.run
+        return asyncio.run(coro)
+
+
 def get_product(name: str) -> Dict[str, Any]:
     """Retrieves product details by name from Cloud SQL."""
-    import asyncio
     try:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        
         async def _get():
             conn = await get_db_connection()
             try:
@@ -31,7 +44,7 @@ def get_product(name: str) -> Dict[str, Any]:
                     return {
                         "id": row["id"],
                         "name": row["name"],
-                        "price": row["price"],
+                        "price": float(row["price"]),
                         "stock": row["stock"],
                         "category": row["category"]
                     }
@@ -39,19 +52,13 @@ def get_product(name: str) -> Dict[str, Any]:
             finally:
                 await conn.close()
         
-        result = loop.run_until_complete(_get())
-        loop.close()
-        return result
+        return run_async_safely(_get())
     except Exception as e:
         return {"error": f"Database error: {str(e)}"}
 
 def get_stock(product_id: str) -> Dict[str, Any]:
     """Retrieves stock level for a product from Cloud SQL."""
-    import asyncio
     try:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        
         async def _get():
             conn = await get_db_connection()
             try:
@@ -65,19 +72,13 @@ def get_stock(product_id: str) -> Dict[str, Any]:
             finally:
                 await conn.close()
         
-        result = loop.run_until_complete(_get())
-        loop.close()
-        return result
+        return run_async_safely(_get())
     except Exception as e:
         return {"error": f"Database error: {str(e)}"}
 
 def get_price(product_id: str) -> Dict[str, Any]:
     """Retrieves price for a product from Cloud SQL."""
-    import asyncio
     try:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        
         async def _get():
             conn = await get_db_connection()
             try:
@@ -86,25 +87,19 @@ def get_price(product_id: str) -> Dict[str, Any]:
                     product_id
                 )
                 if row:
-                    return {"product_id": product_id, "price": row["price"]}
+                    return {"product_id": product_id, "price": float(row["price"])}
                 return {"error": "Product ID not found"}
             finally:
                 await conn.close()
         
-        result = loop.run_until_complete(_get())
-        loop.close()
-        return result
+        return run_async_safely(_get())
     except Exception as e:
         return {"error": f"Database error: {str(e)}"}
 
 
 def lookup_promo(category: str) -> str:
     """Looks up active promotions for a category from Cloud SQL."""
-    import asyncio
     try:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        
         async def _get():
             conn = await get_db_connection()
             try:
@@ -118,9 +113,7 @@ def lookup_promo(category: str) -> str:
             finally:
                 await conn.close()
         
-        result = loop.run_until_complete(_get())
-        loop.close()
-        return result
+        return run_async_safely(_get())
     except Exception as e:
         return f"Tidak ada promo saat ini. (DB Error: {str(e)})"
 
